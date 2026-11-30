@@ -20,7 +20,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
         SELECT COALESCE(SUM(s.preco), 0)
         FROM Consulta c
         JOIN c.servicos s
-        WHERE MONTH(c.dataHoraInicio) = MONTH(CURRENT_DATE)
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
+          AND MONTH(c.dataHoraInicio) = MONTH(CURRENT_DATE)
           AND YEAR(c.dataHoraInicio)  = YEAR(CURRENT_DATE)
     """)
     BigDecimal calcularFaturamentoMesAtual();
@@ -37,7 +38,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
     @Query("""
         SELECT COUNT(c)
         FROM Consulta c
-        WHERE MONTH(c.dataHoraInicio) = MONTH(CURRENT_DATE)
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
+          AND MONTH(c.dataHoraInicio) = MONTH(CURRENT_DATE)
           AND YEAR(c.dataHoraInicio)  = YEAR(CURRENT_DATE)
     """)
     Long contarProcedimentosMesAtual();
@@ -54,7 +56,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
         SELECT COALESCE(SUM(s.preco), 0)
         FROM Consulta c
         JOIN c.servicos s
-        WHERE YEAR(c.dataHoraInicio) = YEAR(CURRENT_DATE)
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
+          AND YEAR(c.dataHoraInicio) = YEAR(CURRENT_DATE)
     """)
     BigDecimal calcularReceitaAnual();
 
@@ -65,7 +68,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
             FROM consulta c
             JOIN consulta_servico cs ON cs.consulta_id = c.id
             JOIN servico s ON s.id = cs.servico_id
-            WHERE MONTH(c.data_hora_inicio) = MONTH(CURRENT_DATE)
+            WHERE c.status_consulta = 'CONCLUIDA'
+              AND MONTH(c.data_hora_inicio) = MONTH(CURRENT_DATE)
               AND YEAR(c.data_hora_inicio)  = YEAR(CURRENT_DATE)
             GROUP BY c.id
         ) sub
@@ -79,7 +83,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
                SUM(s.preco))
         FROM Consulta c
         JOIN c.servicos s
-        WHERE c.dataHoraInicio >= :dataInicio
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
+          AND c.dataHoraInicio >= :dataInicio
         GROUP BY YEAR(c.dataHoraInicio), MONTH(c.dataHoraInicio)
         ORDER BY YEAR(c.dataHoraInicio) ASC, MONTH(c.dataHoraInicio) ASC
     """)
@@ -97,7 +102,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
                SUM(s.preco))
         FROM Consulta c
         JOIN c.servicos s
-        WHERE YEAR(c.dataHoraInicio) >= YEAR(CURRENT_DATE) - 4
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
+          AND YEAR(c.dataHoraInicio) >= YEAR(CURRENT_DATE) - 4
         GROUP BY YEAR(c.dataHoraInicio)
         ORDER BY YEAR(c.dataHoraInicio) ASC
     """)
@@ -109,6 +115,7 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
                COUNT(s.id))
         FROM Consulta c
         JOIN c.servicos s
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.CONCLUIDA
         GROUP BY s.id, s.nome
         ORDER BY COUNT(s.id) DESC
     """)
@@ -125,7 +132,8 @@ public interface DashboardRepository extends JpaRepository<Consulta, Long> {
                c.tipoPagamento)
         FROM Consulta c
         JOIN c.cliente cl
-        WHERE c.dataHoraInicio >= CURRENT TIMESTAMP
+        WHERE c.statusConsulta = com.blessed.blsd_api_bend.model.enums.StatusConsulta.PENDENTE
+          AND c.dataHoraInicio >= CURRENT TIMESTAMP
         ORDER BY c.dataHoraInicio ASC
     """)
     List<ProximoAgendamentoDTO> listarProximosAgendamentos();
