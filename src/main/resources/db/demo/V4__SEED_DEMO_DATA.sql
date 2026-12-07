@@ -292,7 +292,7 @@ WHERE NOT EXISTS (
 
 INSERT INTO avaliacao (nota, descricao, cliente_id)
 SELECT
-    3 + MOD(n.n, 3),
+    5,
     CONCAT('Avaliação de demonstração #', LPAD(n.n, 3, '0')),
     c.fk_cliente
 FROM demo_seed_numbers n
@@ -314,6 +314,35 @@ JOIN avaliacao a
 SET c.avaliacao_id = a.id
 WHERE MOD(n.n, 3) = 0
   AND c.avaliacao_id IS NULL;
+
+UPDATE avaliacao a
+JOIN consulta c ON c.avaliacao_id = a.id
+SET a.descricao = CASE CAST(RIGHT(c.cal_booking_uid, 3) AS UNSIGNED)
+    WHEN 3 THEN 'A limpeza foi feita com muito cuidado e a profissional explicou cada etapa. Minha pele ficou macia e o atendimento foi ótimo.'
+    WHEN 6 THEN 'Fui para uma massagem depois de uma semana corrida e saí bem mais leve. O ambiente é tranquilo e a equipe muito atenciosa.'
+    WHEN 9 THEN 'Gostei do peeling, recebi orientações claras antes e depois do procedimento e me senti segura durante todo o atendimento.'
+    WHEN 12 THEN 'O resultado do skinbooster ficou natural, exatamente o que eu queria. A profissional tirou minhas dúvidas com paciência.'
+    WHEN 15 THEN 'A drenagem foi muito relaxante e a profissional teve bastante cuidado. Já estou pensando em marcar a próxima sessão.'
+    WHEN 18 THEN 'Atendimento pontual e cuidadoso. Explicaram as opções de depilação e respeitaram meu conforto durante o procedimento.'
+    WHEN 21 THEN 'Minha limpeza de pele foi ótima: atendimento delicado, ambiente agradável e boas orientações para cuidar da pele em casa.'
+    WHEN 24 THEN 'A massagem foi exatamente o que eu precisava para relaxar. Saí descansada e gostei muito da atenção da equipe.'
+    WHEN 27 THEN 'Fiz o peeling com um pouco de receio, mas me explicaram tudo com calma. A experiência foi tranquila e o cuidado no pós fez diferença.'
+    WHEN 30 THEN 'Gostei do resultado do skinbooster, ficou discreto e natural. Fui bem atendida desde a avaliação até o final.'
+    WHEN 33 THEN 'A sessão de drenagem foi muito bem conduzida e me senti confortável o tempo todo. O espaço também é muito acolhedor.'
+    WHEN 36 THEN 'A profissional foi cuidadosa e explicou cada etapa da depilação. Foi uma experiência bem mais tranquila do que eu esperava.'
+    WHEN 39 THEN 'Voltei para fazer limpeza de pele e, mais uma vez, fui muito bem atendida. Minha pele ficou com uma sensação ótima.'
+    WHEN 42 THEN 'Ambiente calmo, atendimento atencioso e uma massagem muito relaxante. Foi um ótimo momento para cuidar de mim.'
+    WHEN 45 THEN 'O peeling foi feito com bastante atenção e recebi orientações claras para os dias seguintes. Gostei muito do resultado.'
+    WHEN 48 THEN 'Profissional atenciosa e resultado natural. A consulta foi tranquila e todas as minhas dúvidas foram respondidas.'
+    ELSE a.descricao
+END
+WHERE c.cal_booking_uid REGEXP '^DEMO-H-[0-9]{3}$'
+  AND a.descricao LIKE 'Avaliação de demonstração #%';
+
+UPDATE avaliacao a
+JOIN consulta c ON c.avaliacao_id = a.id
+SET a.nota = 5
+WHERE c.cal_booking_uid REGEXP '^DEMO-H-[0-9]{3}$';
 
 INSERT INTO consulta (
     data_hora_inicio, data_hora_fim, tipo_pagamento, data_pagamento,

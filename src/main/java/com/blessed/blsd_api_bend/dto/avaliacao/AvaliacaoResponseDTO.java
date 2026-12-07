@@ -14,4 +14,5 @@ public class AvaliacaoResponseDTO {
     private String clienteNome;
     private String clienteUrlFoto;
     private List<String> servicos;
+    private boolean demonstracao;
 }

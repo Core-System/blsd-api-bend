@@ -4,9 +4,11 @@ import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioAtualizarRequestDTO;
 import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioRequestDTO;
 import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioResponseDTO;
 import com.blessed.blsd_api_bend.dto.usuario.UsuarioMapper;
+import com.blessed.blsd_api_bend.dto.usuario.UsuarioDetalheDTO;
 import com.blessed.blsd_api_bend.model.entity.Funcionario;
 import com.blessed.blsd_api_bend.service.FuncionarioService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +28,32 @@ public class FuncionarioController {
 
     public FuncionarioController(FuncionarioService funcionarioService) {
         this.funcionarioService = funcionarioService;
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<FuncionarioResponseDTO> buscarMeuPerfil(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario) {
+        Funcionario funcionario = funcionarioService.listarPorId(usuario.getId());
+        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(funcionario));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<FuncionarioResponseDTO> atualizarMeuPerfil(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario,
+            @Valid @RequestBody FuncionarioAtualizarRequestDTO funcionarioDTO) {
+        Funcionario atualizado = funcionarioService.atualizar(usuario.getId(), funcionarioDTO);
+        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(atualizado));
+    }
+
+    @PatchMapping("/me/foto")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<Void> atualizarMinhaFoto(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario,
+            @RequestParam("file") MultipartFile file) {
+        funcionarioService.atualizarFotoPerfil(usuario.getId(), file);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping
