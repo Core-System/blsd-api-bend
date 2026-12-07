@@ -5,11 +5,13 @@ import com.blessed.blsd_api_bend.dto.produto.ProdutoResponseDTO;
 import com.blessed.blsd_api_bend.model.entity.Produto;
 import com.blessed.blsd_api_bend.service.ProdutoService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/produto")
@@ -22,17 +24,24 @@ public class ProdutoController {
     }
 
     private ProdutoResponseDTO toDTO(Produto p) {
-        return new ProdutoResponseDTO(p.getId(), p.getNome(), p.getPreco(), p.getQuantidade());
+        return new ProdutoResponseDTO(
+                p.getId(), p.getNome(), p.getPreco(), p.getQuantidade(), p.getUnidadeMedida()
+        );
     }
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
-    public ResponseEntity<List<ProdutoResponseDTO>> listarProdutos() {
-        List<ProdutoResponseDTO> dtos = produtoService.listarTodos()
-                .stream()
-                .map(this::toDTO)
-                .toList();
-        return ResponseEntity.ok(dtos);
+    public ResponseEntity<Page<ProdutoResponseDTO>> listarProdutos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "asc") String sort
+    ) {
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.fromString(sort), "id")
+        );
+        return ResponseEntity.ok(produtoService.listarPaginado(pageable).map(this::toDTO));
     }
 
     @GetMapping("/{id}")
@@ -48,6 +57,7 @@ public class ProdutoController {
         produtoCriado.setNome(produtoDTO.getNome());
         produtoCriado.setPreco(produtoDTO.getPreco());
         produtoCriado.setQuantidade(produtoDTO.getQuantidade());
+        produtoCriado.setUnidadeMedida(produtoDTO.getUnidadeMedida());
 
         return ResponseEntity.status(201).body(toDTO(produtoService.cadastrar(produtoCriado)));
     }
@@ -59,7 +69,6 @@ public class ProdutoController {
         Produto produtoExistente = produtoService.listarPorId(id);
         produtoExistente.setNome(produtoDTO.getNome());
         produtoExistente.setPreco(produtoDTO.getPreco());
-        produtoExistente.setQuantidade(produtoDTO.getQuantidade());
 
         return ResponseEntity.ok(toDTO(produtoService.atualizar(id, produtoExistente)));
     }

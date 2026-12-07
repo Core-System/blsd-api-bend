@@ -2,6 +2,7 @@ package com.blessed.blsd_api_bend.service;
 
 import com.blessed.blsd_api_bend.config.NotificacaoPublisher;
 import com.blessed.blsd_api_bend.dto.agendamento.AgendamentoRequestDTO;
+import com.blessed.blsd_api_bend.dto.agendamento.HorarioDisponivelDTO;
 import com.blessed.blsd_api_bend.dto.agendamento.NotificacaoEmailRequest;
 import com.blessed.blsd_api_bend.dto.agendamento.NotificacaoSmsWhatsappRequest;
 import com.blessed.blsd_api_bend.dto.agendamento.ReservaDataDTO;
@@ -16,7 +17,11 @@ import com.blessed.blsd_api_bend.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -31,24 +36,65 @@ public class ConsultaService {
     private final AvaliacaoRepository avaliacaoRepository;
     private final CalComService calComService;
     private final NotificacaoPublisher notificacaoPublisher;
+    private final MovimentacaoService movimentacaoService;
 
     public ConsultaService(ConsultaRepository consultaRepository,
                            ClienteRepository clienteRepository,
                            ServicoRepository servicoRepository,
                            AvaliacaoRepository avaliacaoRepository,
                            CalComService calComService,
-                           NotificacaoPublisher notificacaoPublisher) {
+                           NotificacaoPublisher notificacaoPublisher,
+                           MovimentacaoService movimentacaoService) {
         this.consultaRepository = consultaRepository;
         this.clienteRepository = clienteRepository;
         this.servicoRepository = servicoRepository;
         this.avaliacaoRepository = avaliacaoRepository;
         this.calComService = calComService;
         this.notificacaoPublisher = notificacaoPublisher;
+        this.movimentacaoService = movimentacaoService;
     }
 
+    @Transactional(readOnly = true)
     public List<ConsultaResponseDTO> listarPorCliente(Long clienteId) {
         return consultaRepository.findByClienteId(clienteId)
                 .stream().map(this::toDTO).toList();
+    }
+
+    public Page<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data, Pageable pageable) {
+        List<HorarioDisponivelDTO> horarios = calComService.listarHorariosDisponiveis(data);
+        int inicio = (int) Math.min(pageable.getOffset(), horarios.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), horarios.size());
+        return new PageImpl<>(horarios.subList(inicio, fim), pageable, horarios.size());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ConsultaResponseDTO> listarConsultas(
+            Pageable pageable,
+            String status,
+            String busca,
+            String procedimento,
+            LocalDate inicio,
+            LocalDate fim
+    ) {
+        StatusConsulta statusConsulta = status == null || status.isBlank()
+                ? null
+                : StatusConsulta.valueOf(status.trim().toUpperCase());
+        if (inicio != null && fim != null && inicio.isAfter(fim)) {
+            throw new IllegalArgumentException("A data inicial não pode ser posterior à data final.");
+        }
+
+        return consultaRepository.buscarConsultas(
+                statusConsulta,
+                normalizarFiltro(busca),
+                normalizarFiltro(procedimento),
+                inicio == null ? null : inicio.atStartOfDay(),
+                fim == null ? null : fim.atStartOfDay(),
+                pageable
+        ).map(this::toDTO);
+    }
+
+    private String normalizarFiltro(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
     @Transactional
@@ -165,6 +211,39 @@ public class ConsultaService {
         return toDTO(consulta);
     }
 
+    @Transactional
+    public ConsultaResponseDTO concluir(Long consultaId) {
+        Consulta consulta = consultaRepository.findByIdForUpdate(consultaId)
+                .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
+
+        if (consulta.getStatusConsulta() == StatusConsulta.CONCLUIDA) {
+            return toDTO(consulta);
+        }
+        if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
+            throw new ConsultaNaoConcluidaException("Não é possível concluir uma consulta cancelada.");
+        }
+
+        movimentacaoService.consumirPorConsulta(consulta);
+        consulta.setStatusConsulta(StatusConsulta.CONCLUIDA);
+        return toDTO(consultaRepository.save(consulta));
+    }
+
+    @Transactional
+    public ConsultaResponseDTO cancelar(Long consultaId) {
+        Consulta consulta = consultaRepository.findByIdForUpdate(consultaId)
+                .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
+
+        if (consulta.getStatusConsulta() == StatusConsulta.CANCELADA) {
+            return toDTO(consulta);
+        }
+        if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
+            throw new ConsultaNaoConcluidaException("Não é possível cancelar uma consulta concluída.");
+        }
+
+        consulta.setStatusConsulta(StatusConsulta.CANCELADA);
+        return toDTO(consultaRepository.save(consulta));
+    }
+
     private ConsultaResponseDTO toDTO(Consulta c) {
         AvaliacaoDTO avaliacaoDTO = null;
         if (c.getAvaliacao() != null) {
@@ -182,7 +261,15 @@ public class ConsultaService {
                 c.getServicos() != null
                         ? c.getServicos().stream().map(Servico::getNome).toList()
                         : List.of(),
-                avaliacaoDTO, c.getCalBookingUid()
+                avaliacaoDTO,
+                c.getCalBookingUid(),
+                c.getCliente() == null ? null : new ClienteResumoDTO(
+                        c.getCliente().getId(),
+                        c.getCliente().getNome(),
+                        c.getCliente().getEmail(),
+                        c.getCliente().getTelefone(),
+                        c.getCliente().getUrlFoto()
+                )
         );
     }
 

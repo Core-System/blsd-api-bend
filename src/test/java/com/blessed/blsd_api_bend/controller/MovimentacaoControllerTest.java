@@ -19,6 +19,7 @@ import com.blessed.blsd_api_bend.model.entity.Produto;
 import com.blessed.blsd_api_bend.service.MovimentacaoService;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -63,7 +64,7 @@ class MovimentacaoControllerTest {
             mov.setId(1L);
             mov.setProduto(produto);
             mov.setTipo(MovimentacaoATT.TipoMovimentacao.ENTRADA);
-            mov.setQuantidade(5);
+            mov.setQuantidade(new BigDecimal("5.000"));
             mov.setDataHora(LocalDateTime.now());
             mov.setObservacao("Reposição de estoque");
 
@@ -93,7 +94,7 @@ class MovimentacaoControllerTest {
             movSalva.setId(5L);
             movSalva.setProduto(produto);
             movSalva.setTipo(MovimentacaoATT.TipoMovimentacao.SAIDA);
-            movSalva.setQuantidade(2);
+            movSalva.setQuantidade(new BigDecimal("2.000"));
             movSalva.setDataHora(LocalDateTime.now());
             movSalva.setObservacao("Venda balcão");
 

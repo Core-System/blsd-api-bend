@@ -2,11 +2,12 @@ package com.blessed.blsd_api_bend.service;
 
 import com.blessed.blsd_api_bend.exception.produto.ProdutoAlreadyExistsException;
 import com.blessed.blsd_api_bend.exception.produto.ProdutoNotFoundException;
-import com.blessed.blsd_api_bend.model.entity.Funcionario;
 import com.blessed.blsd_api_bend.model.entity.Produto;
 import com.blessed.blsd_api_bend.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -25,6 +26,11 @@ public class ProdutoService implements ICrudService<Produto> {
         return produtoRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
+    public Page<Produto> listarPaginado(Pageable pageable) {
+        return produtoRepository.findAll(pageable);
+    }
+
     @Override
     public Produto listarPorId(Long id) {
         return produtoRepository.findById(id).orElseThrow(()-> new ProdutoNotFoundException("Produto não encontrado"));
@@ -41,12 +47,12 @@ public class ProdutoService implements ICrudService<Produto> {
     }
 
     @Override
+    @Transactional
     public Produto atualizar(Long id, Produto req) {
-        return produtoRepository.findById(id).stream().
+        return produtoRepository.findByIdForUpdate(id).stream().
                 map(p->{
                     p.setNome(req.getNome());
                     p.setPreco(req.getPreco());
-                    p.setQuantidade(req.getQuantidade());
                     return produtoRepository.save(p);
                 }).findAny().orElseThrow(()-> new ProdutoNotFoundException("Produto não encontrado") );
     }

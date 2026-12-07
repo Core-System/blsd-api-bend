@@ -64,12 +64,12 @@ public class ServicoService implements ICrudService<Servico> {
     public Servico atualizar(Long id, Servico req) {
         return servicoRepository.findById(id).stream().
                 map(p->{
-                    p.setNome(p.getNome());
-                    p.setPreco(p.getPreco());
-                    p.setAvaliacao(p.getAvaliacao());
-                    p.setDescricao(p.getDescricao());
-                    p.setDuracao(p.getDuracao());
-                    p.setProdutos(p.getProdutos());
+                    p.setNome(req.getNome());
+                    p.setPreco(req.getPreco());
+                    p.setDescricao(req.getDescricao());
+                    p.setDuracao(req.getDuracao());
+                    p.setCategoria(req.getCategoria());
+                    p.setImgUrl(req.getImgUrl());
                     return servicoRepository.save(p);
                 }).findAny().orElseThrow(()-> new ServicoNotFoundException("Servico não encontrado") );
     }

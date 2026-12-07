@@ -10,5 +10,6 @@ public record ConsultaResponseDTO(
         String statusConsulta,
         List<String> servicos,
         AvaliacaoDTO avaliacao,
-        String calBookingUid
+        String calBookingUid,
+        ClienteResumoDTO cliente
 ) {}

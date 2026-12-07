@@ -7,13 +7,24 @@ import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundExcept
 import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class CalComService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CalComService.class);
 
     private final CalComCliente calComClient;
 
@@ -23,8 +34,65 @@ public class CalComService {
     @Value("${calcom.api.version:2026-02-25}")
     private String apiVersion;
 
+    @Value("${calcom.slots.api-version:2024-09-04}")
+    private String slotsApiVersion;
+
+    @Value("${calcom.event-type-id:5805309}")
+    private int eventTypeId;
+
+    @Value("${calcom.time-zone:America/Sao_Paulo}")
+    private String timeZone;
+
     public CalComService(CalComCliente calComClient) {
         this.calComClient = calComClient;
+    }
+
+    public List<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data) {
+        ZoneId zoneId = ZoneId.of(timeZone);
+        String inicio = data.atStartOfDay(zoneId).toInstant().toString();
+        String fim = data.plusDays(1).atStartOfDay(zoneId).toInstant().toString();
+
+        try {
+            ResponseEntity<JsonNode> response = calComClient.buscarSlots(
+                    "Bearer " + apiKey,
+                    slotsApiVersion,
+                    eventTypeId,
+                    inicio,
+                    fim,
+                    timeZone,
+                    "range"
+            );
+            JsonNode body = response.getBody();
+            if (body == null || !body.path("data").isObject()) {
+                throw new IllegalStateException("A resposta do Cal.com não contém os horários disponíveis esperados.");
+            }
+
+            JsonNode slots = body.path("data").get(data.toString());
+            if (slots == null) {
+                return List.of();
+            }
+            if (!slots.isArray()) {
+                throw new IllegalStateException("A resposta do Cal.com contém horários em formato inválido.");
+            }
+
+            List<HorarioDisponivelDTO> horarios = new ArrayList<>();
+            for (JsonNode slot : slots) {
+                String inicioSlot = slot.path("start").asText(null);
+                if (!StringUtils.hasText(inicioSlot)) {
+                    throw new IllegalStateException("A resposta do Cal.com contém um horário sem início.");
+                }
+                String horario = OffsetDateTime.parse(inicioSlot)
+                        .atZoneSameInstant(zoneId)
+                        .format(DateTimeFormatter.ofPattern("HH:mm"));
+                horarios.add(new HorarioDisponivelDTO(inicioSlot, horario));
+            }
+            return horarios;
+        } catch (FeignException e) {
+            LOGGER.error("Erro ao consultar horários no Cal.com. Status={}, mensagem={}",
+                    e.status(), e.getMessage(), e);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível consultar os horários disponíveis no Cal.com.");
+        }
     }
 
     public String solicitarAgendamento(String nome, String email, String dataInicio) {
@@ -33,7 +101,7 @@ public class CalComService {
         attendee.setEmail(email);
 
         CalComRequisicaoDTO request = new CalComRequisicaoDTO();
-        request.setEventTypeId(5805309);
+        request.setEventTypeId(eventTypeId);
         request.setStart(dataInicio);
         request.setAttendee(attendee);
 

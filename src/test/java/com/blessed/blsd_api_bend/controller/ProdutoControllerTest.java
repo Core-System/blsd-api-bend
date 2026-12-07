@@ -19,6 +19,9 @@ import com.blessed.blsd_api_bend.exception.produto.ProdutoNotFoundException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -56,17 +59,18 @@ class ProdutoControllerTest {
             p1.setId(1L);
             p1.setNome("Shampoo");
             p1.setPreco(BigDecimal.valueOf(25.0));
-            p1.setQuantidade(10);
+            p1.setQuantidade(new BigDecimal("10.000"));
 
-            Mockito.when(produtoService.listarTodos()).thenReturn(List.of(p1));
+            Mockito.when(produtoService.listarPaginado(Mockito.any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(p1), PageRequest.of(0, 10), 1));
 
             mockMvc.perform(get("/produto"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.length()").value(1))
-                    .andExpect(jsonPath("$[0].id").value(1))
-                    .andExpect(jsonPath("$[0].nome").value("Shampoo"))
-                    .andExpect(jsonPath("$[0].preco").value(25.0))
-                    .andExpect(jsonPath("$[0].quantidade").value(10));
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].id").value(1))
+                    .andExpect(jsonPath("$.content[0].nome").value("Shampoo"))
+                    .andExpect(jsonPath("$.content[0].preco").value(25.0))
+                    .andExpect(jsonPath("$.content[0].quantidade").value(10));
         }
 
         @Test
@@ -76,7 +80,7 @@ class ProdutoControllerTest {
             produto.setId(1L);
             produto.setNome("Condicionador");
             produto.setPreco(BigDecimal.valueOf(30.0));
-            produto.setQuantidade(5);
+            produto.setQuantidade(new BigDecimal("5.000"));
 
             Mockito.when(produtoService.listarPorId(1L)).thenReturn(produto);
 
@@ -110,7 +114,7 @@ class ProdutoControllerTest {
             produtoSalvo.setId(1L);
             produtoSalvo.setNome("Pomada Modeladora");
             produtoSalvo.setPreco(BigDecimal.valueOf(45.0));
-            produtoSalvo.setQuantidade(15);
+            produtoSalvo.setQuantidade(new BigDecimal("15.000"));
 
             Mockito.when(produtoService.cadastrar(Mockito.any(Produto.class)))
                     .thenReturn(produtoSalvo);
@@ -119,7 +123,8 @@ class ProdutoControllerTest {
                     {
                         "nome": "Pomada Modeladora",
                         "preco": 45.0,
-                        "quantidade": 15
+                        "quantidade": 0,
+                        "unidadeMedida": "UN"
                     }
                     """;
 
@@ -145,13 +150,13 @@ class ProdutoControllerTest {
             produtoAntigo.setId(1L);
             produtoAntigo.setNome("Óleo Antigo");
             produtoAntigo.setPreco(BigDecimal.valueOf(20.0));
-            produtoAntigo.setQuantidade(2);
+            produtoAntigo.setQuantidade(new BigDecimal("2.000"));
 
             Produto produtoAtualizado = new Produto();
             produtoAtualizado.setId(1L);
             produtoAtualizado.setNome("Óleo Premium");
             produtoAtualizado.setPreco(BigDecimal.valueOf(35.0));
-            produtoAtualizado.setQuantidade(8);
+            produtoAtualizado.setQuantidade(new BigDecimal("2.000"));
 
             Mockito.when(produtoService.listarPorId(1L)).thenReturn(produtoAntigo);
             Mockito.when(produtoService.atualizar(Mockito.eq(1L), Mockito.any(Produto.class)))
@@ -161,7 +166,8 @@ class ProdutoControllerTest {
                     {
                         "nome": "Óleo Premium",
                         "preco": 35.0,
-                        "quantidade": 8
+                        "quantidade": 2,
+                        "unidadeMedida": "UN"
                     }
                     """;
 
@@ -171,7 +177,7 @@ class ProdutoControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nome").value("Óleo Premium"))
                     .andExpect(jsonPath("$.preco").value(35.0))
-                    .andExpect(jsonPath("$.quantidade").value(8));
+                    .andExpect(jsonPath("$.quantidade").value(2));
         }
     }
 

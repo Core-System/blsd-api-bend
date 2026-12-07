@@ -77,6 +77,7 @@ public class SecurityConfiguracao {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/cliente").permitAll()
                         .requestMatchers(HttpMethod.GET, "/servico", "/servico/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/consulta/horarios-disponiveis").permitAll()
 
                         .requestMatchers(ROTAS_PUBLICAS_GERAIS).permitAll()
                         .requestMatchers(ROTAS_SWAGGER_E_DOCUMENTACAO).permitAll()

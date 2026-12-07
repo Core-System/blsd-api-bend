@@ -1,14 +1,20 @@
 package com.blessed.blsd_api_bend.controller;
 
 import com.blessed.blsd_api_bend.dto.agendamento.AgendamentoRequestDTO;
+import com.blessed.blsd_api_bend.dto.agendamento.HorarioDisponivelDTO;
 import com.blessed.blsd_api_bend.dto.agendamento.ReservaDataDTO;
 import com.blessed.blsd_api_bend.dto.consulta.*;
 import com.blessed.blsd_api_bend.service.ConsultaService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/consulta")
@@ -26,6 +32,45 @@ public class ConsultaController {
         return ResponseEntity.ok(novaConsulta);
     }
 
+    @GetMapping("/horarios-disponiveis")
+    public ResponseEntity<Page<HorarioDisponivelDTO>> listarHorariosDisponiveis(
+            @RequestParam LocalDate data,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size
+    ) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("A página deve ser positiva e o tamanho deve estar entre 1 e 100.");
+        }
+        return ResponseEntity.ok(consultaService.listarHorariosDisponiveis(
+                data,
+                PageRequest.of(page, size)
+        ));
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<Page<ConsultaResponseDTO>> listarConsultas(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) String procedimento,
+            @RequestParam(required = false) LocalDate inicio,
+            @RequestParam(required = false) LocalDate fim
+    ) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("A página deve ser positiva e o tamanho deve estar entre 1 e 100.");
+        }
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "dataHoraInicio").and(Sort.by(Sort.Direction.DESC, "id"))
+        );
+        return ResponseEntity.ok(consultaService.listarConsultas(
+                pageable, status, busca, procedimento, inicio, fim
+        ));
+    }
+
     @GetMapping("/cliente/{clienteId}")
     @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO') or (hasAuthority('CLIENTE') and #clienteId == principal.id)")
     public ResponseEntity<List<ConsultaResponseDTO>> listarPorCliente(
@@ -39,6 +84,18 @@ public class ConsultaController {
             @PathVariable Long consultaId,
             @Valid @RequestBody AvaliacaoRequestDTO dto) {
         return ResponseEntity.ok(consultaService.avaliar(consultaId, dto));
+    }
+
+    @PostMapping("/{consultaId}/concluir")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<ConsultaResponseDTO> concluir(@PathVariable Long consultaId) {
+        return ResponseEntity.ok(consultaService.concluir(consultaId));
+    }
+
+    @PostMapping("/{consultaId}/cancelar")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<ConsultaResponseDTO> cancelar(@PathVariable Long consultaId) {
+        return ResponseEntity.ok(consultaService.cancelar(consultaId));
     }
 
     @GetMapping("/{consultaId}/detalhes-externos")

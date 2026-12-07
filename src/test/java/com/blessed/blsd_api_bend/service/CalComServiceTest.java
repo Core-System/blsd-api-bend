@@ -19,8 +19,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -46,6 +49,9 @@ class CalComServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(calComService, "apiKey", API_KEY);
         ReflectionTestUtils.setField(calComService, "apiVersion", API_VERSION);
+        ReflectionTestUtils.setField(calComService, "slotsApiVersion", "2024-09-04");
+        ReflectionTestUtils.setField(calComService, "eventTypeId", 5805309);
+        ReflectionTestUtils.setField(calComService, "timeZone", "America/Sao_Paulo");
     }
 
     private FeignException createFeignException(int status, String message) {
@@ -57,6 +63,29 @@ class CalComServiceTest {
                 .body(message, StandardCharsets.UTF_8)
                 .build();
         return FeignException.errorStatus("methodKey", response);
+    }
+
+    @Test
+    @DisplayName("Deve buscar e formatar os horários disponíveis do Cal.com")
+    void listarHorariosDisponiveis_DeveRetornarHorariosDaData() throws Exception {
+        JsonNode response = new ObjectMapper().readTree(
+                "{\"status\":\"success\",\"data\":{\"2026-03-01\":[{\"start\":\"2026-03-01T10:30:00-03:00\"}]}}"
+        );
+        when(calComClient.buscarSlots(
+                eq("Bearer " + API_KEY),
+                eq("2024-09-04"),
+                eq(5805309),
+                eq("2026-03-01T03:00:00Z"),
+                eq("2026-03-02T03:00:00Z"),
+                eq("America/Sao_Paulo"),
+                eq("range")
+        )).thenReturn(ResponseEntity.ok(response));
+
+        var horarios = calComService.listarHorariosDisponiveis(LocalDate.of(2026, 3, 1));
+
+        assertEquals(1, horarios.size());
+        assertEquals("2026-03-01T10:30:00-03:00", horarios.get(0).inicio());
+        assertEquals("10:30", horarios.get(0).horario());
     }
 
     @Nested

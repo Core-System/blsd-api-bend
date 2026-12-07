@@ -19,6 +19,7 @@ import com.blessed.blsd_api_bend.model.entity.Servico;
 import com.blessed.blsd_api_bend.dto.servico.ServicoResponseDTO;
 import com.blessed.blsd_api_bend.service.ServicoService;
 import com.blessed.blsd_api_bend.exception.servico.ServicoNotFoundException;
+import com.blessed.blsd_api_bend.service.ServicoProdutoService;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -38,6 +39,9 @@ class ServicoControllerTest {
 
     @MockitoBean
     private ServicoService servicoService;
+
+    @MockitoBean
+    private ServicoProdutoService servicoProdutoService;
 
     @MockitoBean
     private com.blessed.blsd_api_bend.service.AutenticacaoService autenticacaoService;
@@ -88,7 +92,7 @@ class ServicoControllerTest {
             servico.setAvaliacao(null);
             servico.setDuracao(25);
             servico.setDescricao("Barba com toalha quente");
-            servico.setProdutos(new ArrayList<>());
+            servico.setConsumos(new ArrayList<>());
 
             Mockito.when(servicoService.listarPorId(2L)).thenReturn(servico);
 
@@ -124,7 +128,7 @@ class ServicoControllerTest {
             servicoSalvo.setAvaliacao(null);
             servicoSalvo.setDuracao(90);
             servicoSalvo.setDescricao("Luzes platinadas");
-            servicoSalvo.setProdutos(new ArrayList<>());
+            servicoSalvo.setConsumos(new ArrayList<>());
 
             Mockito.when(servicoService.cadastrar(Mockito.any(Servico.class)))
                     .thenReturn(servicoSalvo);
