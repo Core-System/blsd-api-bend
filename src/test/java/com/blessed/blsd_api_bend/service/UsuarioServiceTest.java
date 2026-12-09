@@ -40,6 +40,9 @@ class UsuarioServiceTest {
     @Mock
     private FuncionarioRepository funcionarioRepository;
 
+    @Mock
+    private RecaptchaService recaptchaService;
+
     @InjectMocks
     private UsuarioService usuarioService;
 
@@ -50,7 +53,7 @@ class UsuarioServiceTest {
         @Test
         @DisplayName("Deve autenticar e retornar UsuarioTokenDTO com sucesso para um Cliente")
         void autenticarClienteComSucesso() {
-            LoginRequestDTO loginDto = new LoginRequestDTO("user@email.com", "senha123");
+            LoginRequestDTO loginDto = new LoginRequestDTO("user@email.com", "senha123", "valid-token");
             Authentication authMock = mock(Authentication.class);
 
             Acesso acessoCliente = new Acesso();
@@ -81,7 +84,7 @@ class UsuarioServiceTest {
         @Test
         @DisplayName("Deve buscar e retornar UsuarioTokenDTO com sucesso na tabela de Funcionários se não for Cliente")
         void autenticarFuncionarioComSucesso() {
-            LoginRequestDTO loginDto = new LoginRequestDTO("func@email.com", "senha123");
+            LoginRequestDTO loginDto = new LoginRequestDTO("func@email.com", "senha123", "valid-token");
             Authentication authMock = mock(Authentication.class);
 
             Acesso acessoFunc = new Acesso();
@@ -119,7 +122,7 @@ class UsuarioServiceTest {
         @Test
         @DisplayName("Deve propagar a exceção se o AuthenticationManager falhar nas credenciais")
         void deveLancarExcecaoQuandoCredenciaisInvalidas() {
-            LoginRequestDTO loginDto = new LoginRequestDTO("errado@email.com", "senhaErrada");
+            LoginRequestDTO loginDto = new LoginRequestDTO("errado@email.com", "senhaErrada", "valid-token");
 
             when(authenticationManager.authenticate(any())).thenThrow(new AuthenticationException("Invalido") {});
 

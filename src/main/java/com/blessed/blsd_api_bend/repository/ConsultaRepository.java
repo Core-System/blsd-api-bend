@@ -27,7 +27,8 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
             LEFT JOIN c.cliente cliente
             LEFT JOIN c.servicos servico
             WHERE (:status IS NULL OR c.statusConsulta = :status)
-              AND (:busca IS NULL OR LOWER(cliente.nome) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%')))
+              AND (:busca IS NULL OR LOWER(cliente.nome) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%'))
+                   OR LOWER(cliente.email) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%')))
               AND (:procedimento IS NULL OR LOWER(servico.nome) LIKE LOWER(CONCAT(CONCAT('%', :procedimento), '%')))
               AND (:inicio IS NULL OR c.dataHoraInicio >= :inicio)
               AND (:fim IS NULL OR c.dataHoraInicio < :fim)
@@ -37,7 +38,8 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
             LEFT JOIN c.cliente cliente
             LEFT JOIN c.servicos servico
             WHERE (:status IS NULL OR c.statusConsulta = :status)
-              AND (:busca IS NULL OR LOWER(cliente.nome) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%')))
+              AND (:busca IS NULL OR LOWER(cliente.nome) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%'))
+                   OR LOWER(cliente.email) LIKE LOWER(CONCAT(CONCAT('%', :busca), '%')))
               AND (:procedimento IS NULL OR LOWER(servico.nome) LIKE LOWER(CONCAT(CONCAT('%', :procedimento), '%')))
               AND (:inicio IS NULL OR c.dataHoraInicio >= :inicio)
               AND (:fim IS NULL OR c.dataHoraInicio < :fim)

@@ -239,7 +239,7 @@ class ClienteServiceTest {
             assertEquals("novo@email.com", existente.getEmail());
             assertEquals(TELEFONE, existente.getTelefone());
             assertEquals("/uploads/foto.png", existente.getUrlFoto());
-            verify(unicidadeService).validarEmailUnico("novo@email.com", 1L);
+            verify(unicidadeService).validarEmailUnicoCliente("novo@email.com", 1L);
             verify(clienteRepository).save(existente);
         }
 
@@ -264,7 +264,7 @@ class ClienteServiceTest {
 
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(existente));
             doThrow(new ClienteAlreadyExistsException("E-mail já está em uso."))
-                    .when(unicidadeService).validarEmailUnico("outro@email.com", 1L);
+                    .when(unicidadeService).validarEmailUnicoCliente("outro@email.com", 1L);
 
             assertThrows(ClienteAlreadyExistsException.class, () -> clienteService.atualizar(1L, dto));
 

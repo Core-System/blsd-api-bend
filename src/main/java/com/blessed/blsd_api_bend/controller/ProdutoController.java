@@ -34,14 +34,14 @@ public class ProdutoController {
     public ResponseEntity<Page<ProdutoResponseDTO>> listarProdutos(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "asc") String sort
-    ) {
+            @RequestParam(defaultValue = "asc") String sort,
+            @RequestParam(required = false) String busca) {
         Pageable pageable = PageRequest.of(
                 page,
                 size,
                 Sort.by(Sort.Direction.fromString(sort), "id")
         );
-        return ResponseEntity.ok(produtoService.listarPaginado(pageable).map(this::toDTO));
+        return ResponseEntity.ok(produtoService.listarTodos(busca, pageable).map(this::toDTO));
     }
 
     @GetMapping("/{id}")
@@ -51,7 +51,7 @@ public class ProdutoController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('GESTOR')")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
     public ResponseEntity<ProdutoResponseDTO> criarProduto(@Valid @RequestBody ProdutoRequestDTO produtoDTO) {
         Produto produtoCriado = new Produto();
         produtoCriado.setNome(produtoDTO.getNome());
@@ -63,7 +63,7 @@ public class ProdutoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('GESTOR')")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
     public ResponseEntity<ProdutoResponseDTO> atualizarProduto(@PathVariable Long id,
                                                                @Valid @RequestBody ProdutoRequestDTO produtoDTO) {
         Produto produtoExistente = produtoService.listarPorId(id);

@@ -28,7 +28,16 @@ public class ProdutoService implements ICrudService<Produto> {
 
     @Transactional(readOnly = true)
     public Page<Produto> listarPaginado(Pageable pageable) {
-        return produtoRepository.findAll(pageable);
+        return listarTodos(null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Produto> listarTodos(String busca, Pageable pageable) {
+        return produtoRepository.buscar(normalizarBusca(busca), pageable);
+    }
+
+    private String normalizarBusca(String busca) {
+        return busca == null || busca.isBlank() ? null : busca.trim();
     }
 
     @Override

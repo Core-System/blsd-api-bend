@@ -43,7 +43,11 @@ public class FuncionarioController {
     public ResponseEntity<FuncionarioResponseDTO> atualizarMeuPerfil(
             @AuthenticationPrincipal UsuarioDetalheDTO usuario,
             @Valid @RequestBody FuncionarioAtualizarRequestDTO funcionarioDTO) {
-        Funcionario atualizado = funcionarioService.atualizar(usuario.getId(), funcionarioDTO);
+        Funcionario atualizado = funcionarioService.atualizar(
+                usuario.getId(),
+                funcionarioDTO,
+                usuario
+        );
         return ResponseEntity.ok(UsuarioMapper.toResponseDTO(atualizado));
     }
 
@@ -52,7 +56,7 @@ public class FuncionarioController {
     public ResponseEntity<Void> atualizarMinhaFoto(
             @AuthenticationPrincipal UsuarioDetalheDTO usuario,
             @RequestParam("file") MultipartFile file) {
-        funcionarioService.atualizarFotoPerfil(usuario.getId(), file);
+        funcionarioService.atualizarFotoPerfil(usuario.getId(), file, usuario);
         return ResponseEntity.noContent().build();
     }
 
@@ -72,7 +76,7 @@ public class FuncionarioController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    @PreAuthorize("hasAuthority('GESTOR') or (hasAuthority('FUNCIONARIO') and #id == principal.id)")
     public ResponseEntity<FuncionarioResponseDTO> listarPorId(@PathVariable Long id) {
         Funcionario funcionario = funcionarioService.listarPorId(id);
         return ResponseEntity.ok(UsuarioMapper.toResponseDTO(funcionario));

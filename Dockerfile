@@ -1,4 +1,4 @@
-FROM maven:3.9.11-amazoncorretto-21 AS deps
+FROM maven:3.9.11-amazoncorretto-21 AS dependencies
 
 WORKDIR /build
 
@@ -6,7 +6,7 @@ COPY pom.xml .
 
 RUN mvn dependency:go-offline -B
 
-FROM deps AS build
+FROM dependencies AS build
 
 COPY src ./src
 

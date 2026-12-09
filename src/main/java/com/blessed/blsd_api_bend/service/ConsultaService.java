@@ -2,7 +2,6 @@ package com.blessed.blsd_api_bend.service;
 
 import com.blessed.blsd_api_bend.config.NotificacaoPublisher;
 import com.blessed.blsd_api_bend.dto.agendamento.AgendamentoRequestDTO;
-import com.blessed.blsd_api_bend.dto.agendamento.HorarioDisponivelDTO;
 import com.blessed.blsd_api_bend.dto.agendamento.NotificacaoEmailRequest;
 import com.blessed.blsd_api_bend.dto.agendamento.NotificacaoSmsWhatsappRequest;
 import com.blessed.blsd_api_bend.dto.agendamento.ReservaDataDTO;
@@ -10,25 +9,32 @@ import com.blessed.blsd_api_bend.dto.consulta.*;
 import com.blessed.blsd_api_bend.exception.agendamento.HorarioIndisponivelException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaNaoConcluidaException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaNotFoundException;
+import com.blessed.blsd_api_bend.exception.consulta.ConsultaStatusInvalidoException;
 import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundException;
 import com.blessed.blsd_api_bend.model.entity.*;
+import com.blessed.blsd_api_bend.model.enums.LocalConsulta;
 import com.blessed.blsd_api_bend.model.enums.StatusConsulta;
 import com.blessed.blsd_api_bend.repository.*;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
 @Service
 @Slf4j
 public class ConsultaService {
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     private final ConsultaRepository consultaRepository;
     private final ClienteRepository clienteRepository;
@@ -37,6 +43,9 @@ public class ConsultaService {
     private final CalComService calComService;
     private final NotificacaoPublisher notificacaoPublisher;
     private final MovimentacaoService movimentacaoService;
+
+    @org.springframework.beans.factory.annotation.Value("${calcom.time-zone:America/Sao_Paulo}")
+    private String timeZone;
 
     public ConsultaService(ConsultaRepository consultaRepository,
                            ClienteRepository clienteRepository,
@@ -60,6 +69,7 @@ public class ConsultaService {
                 .stream().map(this::toDTO).toList();
     }
 
+    @Transactional(readOnly = true)
     public Page<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data, Pageable pageable) {
         List<HorarioDisponivelDTO> horarios = calComService.listarHorariosDisponiveis(data);
         int inicio = (int) Math.min(pageable.getOffset(), horarios.size());
@@ -83,12 +93,31 @@ public class ConsultaService {
             throw new IllegalArgumentException("A data inicial não pode ser posterior à data final.");
         }
 
+        LocalDateTime inicioDataHora = inicio == null ? null : inicio.atStartOfDay();
+        LocalDateTime fimDataHora = fim == null ? null : fim.plusDays(1).atStartOfDay();
         return consultaRepository.buscarConsultas(
                 statusConsulta,
                 normalizarFiltro(busca),
                 normalizarFiltro(procedimento),
-                inicio == null ? null : inicio.atStartOfDay(),
-                fim == null ? null : fim.atStartOfDay(),
+                inicioDataHora,
+                fimDataHora,
+                pageable
+        ).map(this::toDTO);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ConsultaResponseDTO> listarTodos(StatusConsulta status,
+                                                  String busca,
+                                                  String procedimento,
+                                                  LocalDateTime inicio,
+                                                  LocalDateTime fim,
+                                                  Pageable pageable) {
+        return consultaRepository.buscarConsultas(
+                status,
+                normalizarFiltro(busca),
+                normalizarFiltro(procedimento),
+                inicio,
+                fim,
                 pageable
         ).map(this::toDTO);
     }
@@ -99,8 +128,14 @@ public class ConsultaService {
 
     @Transactional
     public ConsultaResponseDTO criarAgendamento(AgendamentoRequestDTO request) {
+        if (request.getLocalConsulta() == LocalConsulta.DOMICILIO) {
+            throw new IllegalArgumentException("O atendimento em domicílio está temporariamente indisponível.");
+        }
+
         ZonedDateTime zonedInicio = ZonedDateTime.parse(request.getDataHoraInicio());
-        LocalDateTime dataHoraInicio = zonedInicio.toLocalDateTime();
+        LocalDateTime dataHoraInicio = zonedInicio
+                .withZoneSameInstant(ZoneId.of(timeZone))
+                .toLocalDateTime();
         LocalDateTime dataHoraFim = dataHoraInicio.plusMinutes(60);
 
         List<Consulta> conflitos = consultaRepository.findConsultasConflitantes(dataHoraInicio, dataHoraFim);
@@ -122,6 +157,7 @@ public class ConsultaService {
         consulta.setCliente(cliente);
         consulta.setStatusConsulta(StatusConsulta.PENDENTE);
         consulta.setServicos(List.of(servicoEscolhido));
+        consulta.setLocalConsulta(request.getLocalConsulta());
         consulta.setCalBookingUid(bookingUid);
 
         consultaRepository.save(consulta);
@@ -130,7 +166,7 @@ public class ConsultaService {
         clienteRepository.save(cliente);
 
         try {
-            dispararNotificacoes(cliente, request.getProcedimento(), zonedInicio);
+            dispararNotificacoes(cliente, request.getProcedimento(), dataHoraInicio, request.getLocalConsulta());
         } catch (IllegalStateException exception) {
             log.error("Agendamento {} salvo, mas as notificações não foram publicadas", consulta.getId(), exception);
         }
@@ -138,11 +174,14 @@ public class ConsultaService {
         return toDTO(consulta);
     }
 
-    private void dispararNotificacoes(Cliente cliente, String procedimento, ZonedDateTime zonedInicio) {
+    private void dispararNotificacoes(Cliente cliente, String procedimento, LocalDateTime dataHoraInicio, LocalConsulta localConsulta) {
         try {
-            String data = "%02d/%02d/%d".formatted(zonedInicio.getDayOfMonth(), zonedInicio.getMonthValue(), zonedInicio.getYear());
-            String hora = "%02d:%02d".formatted(zonedInicio.getHour(), zonedInicio.getMinute());
-            String linkAgendamento = "http://localhost:5173/agendar?code=%s".formatted(cliente.getTokenAgendamento());
+            String data = "%02d/%02d/%d".formatted(dataHoraInicio.getDayOfMonth(), dataHoraInicio.getMonthValue(), dataHoraInicio.getYear());
+            String hora = "%02d:%02d".formatted(dataHoraInicio.getHour(), dataHoraInicio.getMinute());
+            String linkAgendamento = "%s/agendar?code=%s".formatted(
+                    frontendUrl.replaceAll("/$", ""),
+                    cliente.getTokenAgendamento()
+            );
 
             NotificacaoEmailRequest emailRequest = new NotificacaoEmailRequest(
                     cliente.getEmail(),
@@ -160,6 +199,7 @@ public class ConsultaService {
                             <p style="font-size: 14px; color: #1a5666;"><strong>Serviço:</strong> %s</p>
                             <p style="font-size: 14px; color: #1a5666;"><strong>Data:</strong> %s</p>
                             <p style="font-size: 14px; color: #1a5666;"><strong>Horário:</strong> %s</p>
+                            <p style="font-size: 14px; color: #1a5666;"><strong>Local:</strong> Clínica — Rua Entre-Folhas, 4a - Jardim Arize</p>
                           </div>
                           <div style="text-align: center;">
                             <a href="%s" style="background: #0B3C49; color: #FFFCF9; padding: 12px 32px; border-radius: 12px; text-decoration: none;">Gerenciar Agendamento</a>
@@ -171,6 +211,7 @@ public class ConsultaService {
             );
 
             notificacaoPublisher.enviarEmail(emailRequest);
+
             String telefone = cliente.getTelefone();
             if (telefone != null && !telefone.isBlank()) {
                 String telefoneNumeros = telefone.replaceAll("\\D", "");
@@ -181,6 +222,8 @@ public class ConsultaService {
                             "Sistema Blessed7", ddd, numero,
                             "Olá, " + cliente.getNome() + ", seu agendamento foi realizado com sucesso!"
                     );
+
+
                     notificacaoPublisher.enviarSms(requestSms);
                     notificacaoPublisher.enviarWhatsapp(requestSms);
                 }
@@ -220,7 +263,7 @@ public class ConsultaService {
             return toDTO(consulta);
         }
         if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
-            throw new ConsultaNaoConcluidaException("Não é possível concluir uma consulta cancelada.");
+            throw new ConsultaStatusInvalidoException("A consulta não está pendente e não pode ser concluída.");
         }
 
         movimentacaoService.consumirPorConsulta(consulta);
@@ -237,9 +280,12 @@ public class ConsultaService {
             return toDTO(consulta);
         }
         if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
-            throw new ConsultaNaoConcluidaException("Não é possível cancelar uma consulta concluída.");
+            throw new ConsultaStatusInvalidoException("A consulta não está pendente e não pode ser cancelada.");
         }
 
+        if (consulta.getCalBookingUid() != null && !consulta.getCalBookingUid().isBlank()) {
+            calComService.cancelarReserva(consulta.getCalBookingUid());
+        }
         consulta.setStatusConsulta(StatusConsulta.CANCELADA);
         return toDTO(consultaRepository.save(consulta));
     }
@@ -263,6 +309,7 @@ public class ConsultaService {
                         : List.of(),
                 avaliacaoDTO,
                 c.getCalBookingUid(),
+                c.getLocalConsulta() != null ? c.getLocalConsulta().name() : null,
                 c.getCliente() == null ? null : new ClienteResumoDTO(
                         c.getCliente().getId(),
                         c.getCliente().getNome(),
@@ -278,7 +325,7 @@ public class ConsultaService {
                 .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
 
         if (consulta.getCalBookingUid() == null || consulta.getCalBookingUid().isBlank()) {
-            throw new ReservaExternaNotFoundException("Esta consulta não possui vínculo com o Cal.com.");
+            throw new ReservaExternaNotFoundException("Esta consulta não pode ser cancelada.");
         }
 
         return calComService.buscarDetalhesReserva(consulta.getCalBookingUid());

@@ -19,8 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -68,8 +66,15 @@ class CalComServiceTest {
     @Test
     @DisplayName("Deve buscar e formatar os horários disponíveis do Cal.com")
     void listarHorariosDisponiveis_DeveRetornarHorariosDaData() throws Exception {
-        JsonNode response = new ObjectMapper().readTree(
-                "{\"status\":\"success\",\"data\":{\"2026-03-01\":[{\"start\":\"2026-03-01T10:30:00-03:00\"}]}}"
+        CalComSlotsResponseDTO response = new CalComSlotsResponseDTO(
+                "success",
+                java.util.Map.of(
+                        "2026-03-01",
+                        List.of(new CalComSlotsResponseDTO.SlotDTO(
+                                "2026-03-01T10:30:00-03:00",
+                                "2026-03-01T11:30:00-03:00"
+                        ))
+                )
         );
         when(calComClient.buscarSlots(
                 eq("Bearer " + API_KEY),
@@ -84,7 +89,7 @@ class CalComServiceTest {
         var horarios = calComService.listarHorariosDisponiveis(LocalDate.of(2026, 3, 1));
 
         assertEquals(1, horarios.size());
-        assertEquals("2026-03-01T10:30:00-03:00", horarios.get(0).inicio());
+        assertEquals("2026-03-01T10:30-03:00", horarios.get(0).inicio());
         assertEquals("10:30", horarios.get(0).horario());
     }
 
@@ -224,7 +229,7 @@ class CalComServiceTest {
                     () -> calComService.buscarDetalhesReserva(uid)
             );
 
-            assertEquals("Reserva não encontrada no Cal.com", exception.getMessage());
+            assertEquals("Reserva não encontrada no Cal.com.", exception.getMessage());
         }
 
         @Test

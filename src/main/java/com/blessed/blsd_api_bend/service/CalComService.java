@@ -2,43 +2,41 @@ package com.blessed.blsd_api_bend.service;
 
 import com.blessed.blsd_api_bend.config.clientes.CalComCliente;
 import com.blessed.blsd_api_bend.dto.agendamento.*;
+import com.blessed.blsd_api_bend.dto.consulta.HorarioDisponivelDTO;
 import com.blessed.blsd_api_bend.exception.agendamento.HorarioIndisponivelException;
 import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundException;
 import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.util.StringUtils;
-import tools.jackson.databind.JsonNode;
-
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 @Service
+@Slf4j
 public class CalComService {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(CalComService.class);
 
     private final CalComCliente calComClient;
 
     @Value("${calcom.api.key}")
     private String apiKey;
 
-    @Value("${calcom.api.version:2026-02-25}")
+    @Value("${calcom.api.version}")
     private String apiVersion;
 
     @Value("${calcom.slots.api-version:2024-09-04}")
     private String slotsApiVersion;
 
     @Value("${calcom.event-type-id:5805309}")
-    private int eventTypeId;
+    private Integer eventTypeId;
 
     @Value("${calcom.time-zone:America/Sao_Paulo}")
     private String timeZone;
@@ -53,7 +51,7 @@ public class CalComService {
         String fim = data.plusDays(1).atStartOfDay(zoneId).toInstant().toString();
 
         try {
-            ResponseEntity<JsonNode> response = calComClient.buscarSlots(
+            ResponseEntity<CalComSlotsResponseDTO> response = calComClient.buscarSlots(
                     "Bearer " + apiKey,
                     slotsApiVersion,
                     eventTypeId,
@@ -62,33 +60,26 @@ public class CalComService {
                     timeZone,
                     "range"
             );
-            JsonNode body = response.getBody();
-            if (body == null || !body.path("data").isObject()) {
-                throw new IllegalStateException("A resposta do Cal.com não contém os horários disponíveis esperados.");
-            }
+            List<CalComSlotsResponseDTO.SlotDTO> slots =
+                    response.getBody() == null || response.getBody().data() == null
+                            ? List.of()
+                            : response.getBody().data().getOrDefault(data.toString(), List.of());
 
-            JsonNode slots = body.path("data").get(data.toString());
-            if (slots == null) {
-                return List.of();
-            }
-            if (!slots.isArray()) {
-                throw new IllegalStateException("A resposta do Cal.com contém horários em formato inválido.");
-            }
-
-            List<HorarioDisponivelDTO> horarios = new ArrayList<>();
-            for (JsonNode slot : slots) {
-                String inicioSlot = slot.path("start").asText(null);
-                if (!StringUtils.hasText(inicioSlot)) {
-                    throw new IllegalStateException("A resposta do Cal.com contém um horário sem início.");
-                }
-                String horario = OffsetDateTime.parse(inicioSlot)
-                        .atZoneSameInstant(zoneId)
-                        .format(DateTimeFormatter.ofPattern("HH:mm"));
-                horarios.add(new HorarioDisponivelDTO(inicioSlot, horario));
-            }
+            List<HorarioDisponivelDTO> horarios = slots.stream()
+                    .filter(slot -> StringUtils.hasText(slot.start()))
+                    .map(slot -> {
+                        OffsetDateTime inicioSlot = OffsetDateTime.parse(slot.start());
+                        String fimSlot = StringUtils.hasText(slot.end())
+                                ? OffsetDateTime.parse(slot.end()).toString()
+                                : inicioSlot.plusMinutes(60).toString();
+                        String horario = inicioSlot.atZoneSameInstant(zoneId)
+                                .format(DateTimeFormatter.ofPattern("HH:mm"));
+                        return new HorarioDisponivelDTO(inicioSlot.toString(), fimSlot, horario);
+                    })
+                    .toList();
             return horarios;
         } catch (FeignException e) {
-            LOGGER.error("Erro ao consultar horários no Cal.com. Status={}, mensagem={}",
+            log.error("Erro ao consultar horários no Cal.com. Status={}, mensagem={}",
                     e.status(), e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Não foi possível consultar os horários disponíveis no Cal.com.");
@@ -132,6 +123,10 @@ public class CalComService {
         }
     }
 
+    public List<HorarioDisponivelDTO> buscarHorariosDisponiveis(LocalDate data) {
+        return listarHorariosDisponiveis(data);
+    }
+
     public ReservaDataDTO buscarDetalhesReserva(String uid) {
         try {
             ResponseEntity<CalComReservaDetalheDTO> response = calComClient.buscarReservaPorUid(
@@ -143,12 +138,32 @@ public class CalComService {
             if (response.getBody() != null && response.getBody().data() != null) {
                 return response.getBody().data();
             }
+
             throw new ReservaExternaNotFoundException("Reserva não encontrada no Cal.com.");
 
         } catch (FeignException e) {
             System.err.println("Erro ao buscar detalhes no CAL.COM: " + e.contentUTF8());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Não foi possível consultar os detalhes do agendamento no Cal.com.");
+        }
+    }
+
+    public void cancelarReserva(String uid) {
+        try {
+            calComClient.cancelarReserva(
+                    "Bearer " + apiKey,
+                    apiVersion,
+                    uid,
+                    new CalComCancelamentoDTO("Cancelamento solicitado pela administração.")
+            );
+        } catch (FeignException e) {
+            log.error("Erro ao cancelar reserva no CAL.COM. status={}, url={}, resposta={}",
+                    e.status(),
+                    e.request() == null ? "indisponível" : e.request().url(),
+                    StringUtils.hasText(e.contentUTF8()) ? e.contentUTF8() : "sem corpo na resposta",
+                    e);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível cancelar a consulta.");
         }
     }
 //

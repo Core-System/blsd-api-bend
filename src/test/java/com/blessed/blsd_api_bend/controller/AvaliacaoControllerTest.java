@@ -3,6 +3,7 @@ package com.blessed.blsd_api_bend.controller;
 import com.blessed.blsd_api_bend.config.GerenciadorTokenJwt;
 import com.blessed.blsd_api_bend.config.AutenticacaoEntryPoint;
 import com.blessed.blsd_api_bend.config.SecurityConfiguracao;
+import com.blessed.blsd_api_bend.config.WebMvcTestCacheConfiguration;
 import com.blessed.blsd_api_bend.dto.avaliacao.AvaliacaoResponseDTO;
 import com.blessed.blsd_api_bend.service.AutenticacaoService;
 import com.blessed.blsd_api_bend.service.AvaliacaoService;
@@ -21,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(value = AvaliacaoController.class, properties = "cors.allowed-origins=http://localhost")
-@Import(SecurityConfiguracao.class)
+@Import({SecurityConfiguracao.class, WebMvcTestCacheConfiguration.class})
 class AvaliacaoControllerTest {
 
     @Autowired

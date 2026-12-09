@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -17,6 +18,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import com.blessed.blsd_api_bend.model.entity.Servico;
 import com.blessed.blsd_api_bend.dto.servico.ServicoResponseDTO;
+import com.blessed.blsd_api_bend.config.WebMvcTestCacheConfiguration;
 import com.blessed.blsd_api_bend.service.ServicoService;
 import com.blessed.blsd_api_bend.exception.servico.ServicoNotFoundException;
 import com.blessed.blsd_api_bend.service.ServicoProdutoService;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ServicoController.class)
+@Import(WebMvcTestCacheConfiguration.class)
 class ServicoControllerTest {
 
     private MockMvc mockMvc;
@@ -65,7 +68,10 @@ class ServicoControllerTest {
                     1L, "Corte de Cabelo", "Corte degradê moderno",
                     BigDecimal.valueOf(50.0), 30, null, null);
 
-                Mockito.when(servicoService.listarTodos(Mockito.any(Pageable.class)))
+                Mockito.when(servicoService.listarTodos(
+                                Mockito.isNull(),
+                                Mockito.isNull(),
+                                Mockito.any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(s1)));
 
                 mockMvc.perform(get("/servico")
