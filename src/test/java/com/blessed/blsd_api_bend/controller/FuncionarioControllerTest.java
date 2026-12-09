@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,7 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.blessed.blsd_api_bend.config.GerenciadorTokenJwt;
+import com.blessed.blsd_api_bend.config.WebMvcTestCacheConfiguration;
 import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioAtualizarRequestDTO;
 import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioRequestDTO;
 import com.blessed.blsd_api_bend.dto.funcionario.FuncionarioResponseDTO;
@@ -47,6 +49,7 @@ import com.blessed.blsd_api_bend.service.AutenticacaoService;
 import com.blessed.blsd_api_bend.service.FuncionarioService;
 
 @WebMvcTest(FuncionarioController.class)
+@Import(WebMvcTestCacheConfiguration.class)
 class FuncionarioControllerTest {
 
     private MockMvc mockMvc;

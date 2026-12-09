@@ -9,25 +9,25 @@ import com.blessed.blsd_api_bend.dto.consulta.*;
 import com.blessed.blsd_api_bend.exception.agendamento.HorarioIndisponivelException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaNaoConcluidaException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaNotFoundException;
-import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaStatusInvalidoException;
+import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundException;
 import com.blessed.blsd_api_bend.model.entity.*;
-import com.blessed.blsd_api_bend.model.enums.StatusConsulta;
 import com.blessed.blsd_api_bend.model.enums.LocalConsulta;
+import com.blessed.blsd_api_bend.model.enums.StatusConsulta;
 import com.blessed.blsd_api_bend.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.time.LocalDate;
-import java.time.ZonedDateTime;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
-import org.springframework.data.domain.PageImpl;
 
 @Service
 @Slf4j
@@ -42,6 +42,7 @@ public class ConsultaService {
     private final AvaliacaoRepository avaliacaoRepository;
     private final CalComService calComService;
     private final NotificacaoPublisher notificacaoPublisher;
+    private final MovimentacaoService movimentacaoService;
 
     @org.springframework.beans.factory.annotation.Value("${calcom.time-zone:America/Sao_Paulo}")
     private String timeZone;
@@ -51,18 +52,57 @@ public class ConsultaService {
                            ServicoRepository servicoRepository,
                            AvaliacaoRepository avaliacaoRepository,
                            CalComService calComService,
-                           NotificacaoPublisher notificacaoPublisher) {
+                           NotificacaoPublisher notificacaoPublisher,
+                           MovimentacaoService movimentacaoService) {
         this.consultaRepository = consultaRepository;
         this.clienteRepository = clienteRepository;
         this.servicoRepository = servicoRepository;
         this.avaliacaoRepository = avaliacaoRepository;
         this.calComService = calComService;
         this.notificacaoPublisher = notificacaoPublisher;
+        this.movimentacaoService = movimentacaoService;
     }
 
+    @Transactional(readOnly = true)
     public List<ConsultaResponseDTO> listarPorCliente(Long clienteId) {
         return consultaRepository.findByClienteId(clienteId)
                 .stream().map(this::toDTO).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data, Pageable pageable) {
+        List<HorarioDisponivelDTO> horarios = calComService.listarHorariosDisponiveis(data);
+        int inicio = (int) Math.min(pageable.getOffset(), horarios.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), horarios.size());
+        return new PageImpl<>(horarios.subList(inicio, fim), pageable, horarios.size());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ConsultaResponseDTO> listarConsultas(
+            Pageable pageable,
+            String status,
+            String busca,
+            String procedimento,
+            LocalDate inicio,
+            LocalDate fim
+    ) {
+        StatusConsulta statusConsulta = status == null || status.isBlank()
+                ? null
+                : StatusConsulta.valueOf(status.trim().toUpperCase());
+        if (inicio != null && fim != null && inicio.isAfter(fim)) {
+            throw new IllegalArgumentException("A data inicial não pode ser posterior à data final.");
+        }
+
+        LocalDateTime inicioDataHora = inicio == null ? null : inicio.atStartOfDay();
+        LocalDateTime fimDataHora = fim == null ? null : fim.plusDays(1).atStartOfDay();
+        return consultaRepository.buscarConsultas(
+                statusConsulta,
+                normalizarFiltro(busca),
+                normalizarFiltro(procedimento),
+                inicioDataHora,
+                fimDataHora,
+                pageable
+        ).map(this::toDTO);
     }
 
     @Transactional(readOnly = true)
@@ -72,19 +112,18 @@ public class ConsultaService {
                                                   LocalDateTime inicio,
                                                   LocalDateTime fim,
                                                   Pageable pageable) {
-        String buscaNormalizada = busca == null || busca.isBlank() ? null : busca.trim();
-        String procedimentoNormalizado = procedimento == null || procedimento.isBlank() ? null : procedimento.trim();
-        return consultaRepository.buscar(status, buscaNormalizada, procedimentoNormalizado, inicio, fim, pageable)
-                .map(this::toDTO);
+        return consultaRepository.buscarConsultas(
+                status,
+                normalizarFiltro(busca),
+                normalizarFiltro(procedimento),
+                inicio,
+                fim,
+                pageable
+        ).map(this::toDTO);
     }
 
-    @Transactional(readOnly = true)
-    public Page<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data, Pageable pageable) {
-        List<HorarioDisponivelDTO> horarios = calComService.buscarHorariosDisponiveis(data);
-        int inicio = (int) Math.min(pageable.getOffset(), horarios.size());
-        int fim = Math.min(inicio + pageable.getPageSize(), horarios.size());
-        List<HorarioDisponivelDTO> pagina = horarios.subList(inicio, fim);
-        return new PageImpl<>(pagina, pageable, horarios.size());
+    private String normalizarFiltro(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
     @Transactional
@@ -217,32 +256,38 @@ public class ConsultaService {
 
     @Transactional
     public ConsultaResponseDTO concluir(Long consultaId) {
-        Consulta consulta = buscarConsulta(consultaId);
-        validarPendente(consulta);
+        Consulta consulta = consultaRepository.findByIdForUpdate(consultaId)
+                .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
+
+        if (consulta.getStatusConsulta() == StatusConsulta.CONCLUIDA) {
+            return toDTO(consulta);
+        }
+        if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
+            throw new ConsultaStatusInvalidoException("A consulta não está pendente e não pode ser concluída.");
+        }
+
+        movimentacaoService.consumirPorConsulta(consulta);
         consulta.setStatusConsulta(StatusConsulta.CONCLUIDA);
         return toDTO(consultaRepository.save(consulta));
     }
 
     @Transactional
     public ConsultaResponseDTO cancelar(Long consultaId) {
-        Consulta consulta = buscarConsulta(consultaId);
-        validarPendente(consulta);
+        Consulta consulta = consultaRepository.findByIdForUpdate(consultaId)
+                .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
+
+        if (consulta.getStatusConsulta() == StatusConsulta.CANCELADA) {
+            return toDTO(consulta);
+        }
+        if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
+            throw new ConsultaStatusInvalidoException("A consulta não está pendente e não pode ser cancelada.");
+        }
+
         if (consulta.getCalBookingUid() != null && !consulta.getCalBookingUid().isBlank()) {
             calComService.cancelarReserva(consulta.getCalBookingUid());
         }
         consulta.setStatusConsulta(StatusConsulta.CANCELADA);
         return toDTO(consultaRepository.save(consulta));
-    }
-
-    private Consulta buscarConsulta(Long consultaId) {
-        return consultaRepository.findById(consultaId)
-                .orElseThrow(() -> new ConsultaNotFoundException("Consulta não encontrada."));
-    }
-
-    private void validarPendente(Consulta consulta) {
-        if (consulta.getStatusConsulta() != StatusConsulta.PENDENTE) {
-            throw new ConsultaStatusInvalidoException("A consulta não está pendente e não pode ser alterada.");
-        }
     }
 
     private ConsultaResponseDTO toDTO(Consulta c) {
@@ -265,13 +310,13 @@ public class ConsultaService {
                 avaliacaoDTO,
                 c.getCalBookingUid(),
                 c.getLocalConsulta() != null ? c.getLocalConsulta().name() : null,
-                c.getCliente() == null
-                        ? null
-                        : new ConsultaResponseDTO.ClienteResumoDTO(
-                                c.getCliente().getId(),
-                                c.getCliente().getNome(),
-                                c.getCliente().getEmail()
-                        )
+                c.getCliente() == null ? null : new ClienteResumoDTO(
+                        c.getCliente().getId(),
+                        c.getCliente().getNome(),
+                        c.getCliente().getEmail(),
+                        c.getCliente().getTelefone(),
+                        c.getCliente().getUrlFoto()
+                )
         );
     }
 

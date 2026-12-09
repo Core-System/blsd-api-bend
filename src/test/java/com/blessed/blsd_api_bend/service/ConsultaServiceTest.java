@@ -16,12 +16,14 @@ import com.blessed.blsd_api_bend.repository.ClienteRepository;
 import com.blessed.blsd_api_bend.repository.ConsultaRepository;
 import com.blessed.blsd_api_bend.repository.ServicoRepository;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -53,8 +55,16 @@ class ConsultaServiceTest {
     @Mock
     private NotificacaoPublisher notificacaoPublisher;
 
+    @Mock
+    private MovimentacaoService movimentacaoService;
+
     @InjectMocks
     private ConsultaService consultaService;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(consultaService, "timeZone", "America/Sao_Paulo");
+    }
 
     @Nested
     @DisplayName("Testes do método listarPorCliente")
@@ -247,7 +257,7 @@ class ConsultaServiceTest {
                     () -> consultaService.avaliar(consultaId, dto)
             );
 
-            assertEquals("Só é possível avaliar consultas concluídas", exception.getMessage());
+            assertEquals("Só é possível avaliar consultas concluídas.", exception.getMessage());
             verify(avaliacaoRepository, never()).save(any());
         }
 
@@ -263,7 +273,7 @@ class ConsultaServiceTest {
                     () -> consultaService.avaliar(consultaId, dto)
             );
 
-            assertEquals("Consulta não encontrada", exception.getMessage());
+            assertEquals("Consulta não encontrada.", exception.getMessage());
         }
     }
 
@@ -308,8 +318,45 @@ class ConsultaServiceTest {
                     () -> consultaService.buscarDetalhesExternos(consultaId)
             );
 
-            assertEquals("Esta consulta não possui vinculo com o Cal.com", exception.getMessage());
+            assertEquals("Esta consulta não pode ser cancelada.", exception.getMessage());
             verify(calComService, never()).buscarDetalhesReserva(anyString());
+        }
+    }
+
+    @Nested
+    @DisplayName("Transições de status e estoque")
+    class TransicoesStatusTests {
+
+        @Test
+        void concluirDeveConsumirEstoqueAntesDeSalvarStatus() {
+            Consulta consulta = new Consulta();
+            consulta.setId(30L);
+            consulta.setStatusConsulta(StatusConsulta.PENDENTE);
+            consulta.setServicos(List.of(new Servico()));
+
+            when(consultaRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(consulta));
+            when(consultaRepository.save(any(Consulta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            ConsultaResponseDTO resultado = consultaService.concluir(30L);
+
+            assertEquals(StatusConsulta.CONCLUIDA.name(), resultado.statusConsulta());
+            verify(movimentacaoService).consumirPorConsulta(consulta);
+            verify(consultaRepository).save(consulta);
+        }
+
+        @Test
+        void repetirConclusaoNaoDeveConsumirEstoqueNovamente() {
+            Consulta consulta = new Consulta();
+            consulta.setId(31L);
+            consulta.setStatusConsulta(StatusConsulta.CONCLUIDA);
+            consulta.setServicos(List.of());
+
+            when(consultaRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(consulta));
+
+            consultaService.concluir(31L);
+
+            verify(movimentacaoService, never()).consumirPorConsulta(any());
+            verify(consultaRepository, never()).save(any());
         }
     }
 }

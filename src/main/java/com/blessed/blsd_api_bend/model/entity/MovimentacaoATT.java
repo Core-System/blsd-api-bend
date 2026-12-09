@@ -2,6 +2,8 @@ package com.blessed.blsd_api_bend.model.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -24,13 +26,17 @@ public class MovimentacaoATT {
     @Column(nullable = false)
     private TipoMovimentacao tipo;
 
-    @Column(nullable = false)
-    private Integer quantidade;
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidade;
 
     @Column(nullable = false)
     private LocalDateTime dataHora = LocalDateTime.now();
 
     private String observacao;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "consulta_id")
+    private Consulta consulta;
 
     public enum TipoMovimentacao {
         ENTRADA, SAIDA

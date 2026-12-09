@@ -4,6 +4,7 @@ import com.blessed.blsd_api_bend.dto.produto.MovimentacaoRequestDTO;
 import com.blessed.blsd_api_bend.dto.produto.MovimentacaoResponseDTO;
 import com.blessed.blsd_api_bend.model.entity.MovimentacaoATT;
 import com.blessed.blsd_api_bend.service.MovimentacaoService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,14 +31,16 @@ public class MovimentacaoController {
                                 m.getTipo(),
                                 m.getQuantidade(),
                                 m.getDataHora(),
-                                m.getObservacao()
+                                m.getObservacao(),
+                                m.getProduto().getUnidadeMedida(),
+                                m.getConsulta() == null ? null : m.getConsulta().getId()
                         )).toList()
         );
     }
 
     @PostMapping
     public ResponseEntity<MovimentacaoResponseDTO> registrar(
-            @RequestBody MovimentacaoRequestDTO dto) {
+            @Valid @RequestBody MovimentacaoRequestDTO dto) {
         MovimentacaoATT mov = movimentacaoService.registrar(dto);
         return ResponseEntity.status(201).body(new MovimentacaoResponseDTO(
                 mov.getId(),
@@ -46,7 +49,9 @@ public class MovimentacaoController {
                 mov.getTipo(),
                 mov.getQuantidade(),
                 mov.getDataHora(),
-                mov.getObservacao()
+                mov.getObservacao(),
+                mov.getProduto().getUnidadeMedida(),
+                mov.getConsulta() == null ? null : mov.getConsulta().getId()
         ));
     }
 }

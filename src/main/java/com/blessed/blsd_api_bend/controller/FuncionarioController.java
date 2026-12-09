@@ -8,13 +8,13 @@ import com.blessed.blsd_api_bend.dto.usuario.UsuarioDetalheDTO;
 import com.blessed.blsd_api_bend.model.entity.Funcionario;
 import com.blessed.blsd_api_bend.service.FuncionarioService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -30,6 +30,36 @@ public class FuncionarioController {
         this.funcionarioService = funcionarioService;
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<FuncionarioResponseDTO> buscarMeuPerfil(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario) {
+        Funcionario funcionario = funcionarioService.listarPorId(usuario.getId());
+        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(funcionario));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<FuncionarioResponseDTO> atualizarMeuPerfil(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario,
+            @Valid @RequestBody FuncionarioAtualizarRequestDTO funcionarioDTO) {
+        Funcionario atualizado = funcionarioService.atualizar(
+                usuario.getId(),
+                funcionarioDTO,
+                usuario
+        );
+        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(atualizado));
+    }
+
+    @PatchMapping("/me/foto")
+    @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
+    public ResponseEntity<Void> atualizarMinhaFoto(
+            @AuthenticationPrincipal UsuarioDetalheDTO usuario,
+            @RequestParam("file") MultipartFile file) {
+        funcionarioService.atualizarFotoPerfil(usuario.getId(), file, usuario);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyAuthority('GESTOR', 'FUNCIONARIO')")
     public ResponseEntity<Page<FuncionarioResponseDTO>> listarFuncionarios(
@@ -43,40 +73,6 @@ public class FuncionarioController {
         );
 
         return ResponseEntity.ok(funcionarioService.listarTodos(pageable));
-    }
-
-    @GetMapping("/me")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<FuncionarioResponseDTO> buscarMeuPerfil(
-            @AuthenticationPrincipal UsuarioDetalheDTO usuarioAutenticado) {
-        Funcionario funcionario = funcionarioService.listarPorId(usuarioAutenticado.getId());
-        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(funcionario));
-    }
-
-    @PutMapping("/me")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<FuncionarioResponseDTO> atualizarMeuPerfil(
-            @AuthenticationPrincipal UsuarioDetalheDTO usuarioAutenticado,
-            @Valid @RequestBody FuncionarioAtualizarRequestDTO funcionarioDTO) {
-        Funcionario atualizado = funcionarioService.atualizar(
-                usuarioAutenticado.getId(),
-                funcionarioDTO,
-                usuarioAutenticado
-        );
-        return ResponseEntity.ok(UsuarioMapper.toResponseDTO(atualizado));
-    }
-
-    @PatchMapping("/me/foto")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Void> atualizarMinhaFoto(
-            @AuthenticationPrincipal UsuarioDetalheDTO usuarioAutenticado,
-            @RequestParam("file") MultipartFile file) {
-        funcionarioService.atualizarFotoPerfil(
-                usuarioAutenticado.getId(),
-                file,
-                usuarioAutenticado
-        );
-        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}")

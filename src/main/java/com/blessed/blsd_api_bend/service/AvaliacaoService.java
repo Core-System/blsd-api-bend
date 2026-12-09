@@ -7,6 +7,7 @@ import com.blessed.blsd_api_bend.model.entity.Consulta;
 import com.blessed.blsd_api_bend.model.entity.Servico;
 import com.blessed.blsd_api_bend.repository.AvaliacaoRepository;
 import com.blessed.blsd_api_bend.repository.ConsultaRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,6 +17,9 @@ public class AvaliacaoService {
 
     private final AvaliacaoRepository avaliacaoRepository;
     private final ConsultaRepository consultaRepository;
+
+    @Value("${app.dados-demonstracao:false}")
+    private boolean dadosDemonstracao;
 
     public AvaliacaoService(AvaliacaoRepository avaliacaoRepository, ConsultaRepository consultaRepository) {
         this.avaliacaoRepository = avaliacaoRepository;
@@ -38,7 +42,8 @@ public class AvaliacaoService {
                 c.getCliente() != null ? c.getCliente().getUrlFoto() : null,
                 c.getServicos() != null
                         ? c.getServicos().stream().map(Servico::getNome).toList()
-                        : List.of()
+                        : List.of(),
+                dadosDemonstracao
         );
     }
 

@@ -10,7 +10,7 @@ FROM dependencies AS build
 
 COPY src ./src
 
-RUN mvn package -Dmaven.test.skip=true -B
+RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
 

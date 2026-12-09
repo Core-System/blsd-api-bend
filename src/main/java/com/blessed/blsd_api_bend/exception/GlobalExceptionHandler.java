@@ -9,6 +9,7 @@ import com.blessed.blsd_api_bend.exception.consulta.ConsultaNotFoundException;
 import com.blessed.blsd_api_bend.exception.consulta.ReservaExternaNotFoundException;
 import com.blessed.blsd_api_bend.exception.consulta.ConsultaStatusInvalidoException;
 import com.blessed.blsd_api_bend.exception.estoque.EstoqueInsuficienteException;
+import com.blessed.blsd_api_bend.exception.estoque.EstoqueJaMovimentadoException;
 import com.blessed.blsd_api_bend.exception.funcionario.FuncionarioAlreadyExistsException;
 import com.blessed.blsd_api_bend.exception.funcionario.FuncionarioNotFoundException;
 import com.blessed.blsd_api_bend.exception.funcionario.FuncionarioProtegidoException;
@@ -83,6 +84,7 @@ public class GlobalExceptionHandler {
             ConsultaNaoConcluidaException.class,
             ConsultaStatusInvalidoException.class,
             EstoqueInsuficienteException.class,
+            EstoqueJaMovimentadoException.class,
             TokenAgendamentoException.class,
             ServicoAlreadyExistsException.class,
             FuncionarioProtegidoException.class

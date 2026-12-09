@@ -1,15 +1,13 @@
 package com.blessed.blsd_api_bend.dto.produto;
 
-import com.blessed.blsd_api_bend.model.entity.Servico;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.ManyToMany;
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.Digits;
 import lombok.Data;
+import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
-
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 @Data
 @AllArgsConstructor
@@ -17,7 +15,16 @@ import java.util.List;
 public class ProdutoRequestDTO {
 
 
+    @NotBlank
     private String nome;
+    @NotNull
+    @DecimalMin("0.0")
+    @Digits(integer = 8, fraction = 2)
     private BigDecimal preco;
-    private Integer quantidade;
+    @NotNull
+    @DecimalMin("0.0")
+    @Digits(integer = 9, fraction = 3)
+    private BigDecimal quantidade;
+    @NotBlank
+    private String unidadeMedida;
 }

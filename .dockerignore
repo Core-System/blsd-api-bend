@@ -1,7 +1,9 @@
+.git
+.idea
+.vscode
+.mvn
 target/
-.git/
-.env
 uploads/
-.idea/
-.vscode/
+.env
+.env.*
 *.log

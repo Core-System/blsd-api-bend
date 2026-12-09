@@ -30,13 +30,9 @@ public class Servico {
     @JoinColumn(name = "avaliacao_id")
     private Avaliacao avaliacao;
 
-    @ManyToMany
-    @JoinTable(
-            name = "servico_produto",
-            joinColumns = @JoinColumn(name = "servico_id"),
-            inverseJoinColumns = @JoinColumn(name = "produto_id")
-    )
-    private List<Produto> produtos = new ArrayList<>();
+    @OneToMany(mappedBy = "servico", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<ServicoProduto> consumos = new ArrayList<>();
 
     @ManyToMany(mappedBy = "servicos")
     @JsonIgnore

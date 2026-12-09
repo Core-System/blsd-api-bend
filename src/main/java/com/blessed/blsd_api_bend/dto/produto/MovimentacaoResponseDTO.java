@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 // MovimentacaoResponseDTO.java
 @Data
@@ -16,7 +17,9 @@ public class MovimentacaoResponseDTO {
     private Long produtoId;
     private String nomeProduto;
     private MovimentacaoATT.TipoMovimentacao tipo;
-    private Integer quantidade;
+    private BigDecimal quantidade;
     private LocalDateTime dataHora;
     private String observacao;
+    private String unidadeMedida;
+    private Long consultaId;
 }

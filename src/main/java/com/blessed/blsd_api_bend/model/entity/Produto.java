@@ -21,10 +21,13 @@ public class Produto {
 
     private String nome;
     private BigDecimal preco;
-    private Integer quantidade;
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidade;
+    @Column(name = "unidade_medida", nullable = false, length = 20)
+    private String unidadeMedida = "UN";
 
-    @ManyToMany(mappedBy = "produtos")
+    @OneToMany(mappedBy = "produto")
     @JsonIgnore
-    private List<Servico> servico = new ArrayList<>();
+    private List<ServicoProduto> consumos = new ArrayList<>();
 
 }

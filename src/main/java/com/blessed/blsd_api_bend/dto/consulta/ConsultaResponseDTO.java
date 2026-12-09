@@ -13,10 +13,4 @@ public record ConsultaResponseDTO(
         String calBookingUid,
         String localConsulta,
         ClienteResumoDTO cliente
-) {
-    public record ClienteResumoDTO(
-            Long id,
-            String nome,
-            String email
-    ) {}
-}
+) {}

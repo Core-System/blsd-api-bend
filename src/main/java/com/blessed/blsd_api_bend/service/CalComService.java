@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @Slf4j
@@ -30,10 +32,10 @@ public class CalComService {
     @Value("${calcom.api.version}")
     private String apiVersion;
 
-    @Value("${calcom.slots-api-version}")
+    @Value("${calcom.slots.api-version:2024-09-04}")
     private String slotsApiVersion;
 
-    @Value("${calcom.event-type-id}")
+    @Value("${calcom.event-type-id:5805309}")
     private Integer eventTypeId;
 
     @Value("${calcom.time-zone:America/Sao_Paulo}")
@@ -41,6 +43,47 @@ public class CalComService {
 
     public CalComService(CalComCliente calComClient) {
         this.calComClient = calComClient;
+    }
+
+    public List<HorarioDisponivelDTO> listarHorariosDisponiveis(LocalDate data) {
+        ZoneId zoneId = ZoneId.of(timeZone);
+        String inicio = data.atStartOfDay(zoneId).toInstant().toString();
+        String fim = data.plusDays(1).atStartOfDay(zoneId).toInstant().toString();
+
+        try {
+            ResponseEntity<CalComSlotsResponseDTO> response = calComClient.buscarSlots(
+                    "Bearer " + apiKey,
+                    slotsApiVersion,
+                    eventTypeId,
+                    inicio,
+                    fim,
+                    timeZone,
+                    "range"
+            );
+            List<CalComSlotsResponseDTO.SlotDTO> slots =
+                    response.getBody() == null || response.getBody().data() == null
+                            ? List.of()
+                            : response.getBody().data().getOrDefault(data.toString(), List.of());
+
+            List<HorarioDisponivelDTO> horarios = slots.stream()
+                    .filter(slot -> StringUtils.hasText(slot.start()))
+                    .map(slot -> {
+                        OffsetDateTime inicioSlot = OffsetDateTime.parse(slot.start());
+                        String fimSlot = StringUtils.hasText(slot.end())
+                                ? OffsetDateTime.parse(slot.end()).toString()
+                                : inicioSlot.plusMinutes(60).toString();
+                        String horario = inicioSlot.atZoneSameInstant(zoneId)
+                                .format(DateTimeFormatter.ofPattern("HH:mm"));
+                        return new HorarioDisponivelDTO(inicioSlot.toString(), fimSlot, horario);
+                    })
+                    .toList();
+            return horarios;
+        } catch (FeignException e) {
+            log.error("Erro ao consultar horários no Cal.com. Status={}, mensagem={}",
+                    e.status(), e.getMessage(), e);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível consultar os horários disponíveis no Cal.com.");
+        }
     }
 
     public String solicitarAgendamento(String nome, String email, String dataInicio) {
@@ -81,59 +124,7 @@ public class CalComService {
     }
 
     public List<HorarioDisponivelDTO> buscarHorariosDisponiveis(LocalDate data) {
-        try {
-            LocalDate diaSeguinte = data.plusDays(1);
-            ResponseEntity<CalComSlotsResponseDTO> response = calComClient.buscarSlots(
-                    "Bearer " + apiKey,
-                    slotsApiVersion,
-                    eventTypeId,
-                    data.toString(),
-                    diaSeguinte.toString(),
-                    timeZone,
-                    "range"
-            );
-
-            List<CalComSlotsResponseDTO.SlotDTO> slotsDoDia =
-                    response.getBody() == null || response.getBody().data() == null
-                            ? List.of()
-                            : response.getBody().data().getOrDefault(data.toString(), List.of());
-
-            if (slotsDoDia.isEmpty()) {
-                return List.of();
-            }
-
-            List<HorarioDisponivelDTO> horarios = new ArrayList<>();
-            for (CalComSlotsResponseDTO.SlotDTO slot : slotsDoDia) {
-                String inicio = slot.start();
-                String fim = slot.end();
-                if (!StringUtils.hasText(inicio)) {
-                    continue;
-                }
-
-                OffsetDateTime inicioFormatado = OffsetDateTime.parse(inicio);
-                String fimFormatado = StringUtils.hasText(fim)
-                        ? OffsetDateTime.parse(fim).toString()
-                        : inicioFormatado.plusMinutes(60).toString();
-                horarios.add(new HorarioDisponivelDTO(
-                        inicioFormatado.toString(),
-                        fimFormatado,
-                        inicioFormatado.toLocalTime().toString().substring(0, 5)
-                ));
-            }
-            return horarios;
-        } catch (FeignException e) {
-            String resposta = e.contentUTF8();
-            log.error(
-                    "Erro ao consultar disponibilidade no CAL.COM. status={}, url={}, mensagem={}, resposta={}",
-                    e.status(),
-                    e.request() == null ? "indisponível" : e.request().url(),
-                    e.getMessage(),
-                    StringUtils.hasText(resposta) ? resposta : "sem corpo na resposta",
-                    e
-            );
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Não foi possível consultar os horários disponíveis.");
-        }
+        return listarHorariosDisponiveis(data);
     }
 
     public ReservaDataDTO buscarDetalhesReserva(String uid) {

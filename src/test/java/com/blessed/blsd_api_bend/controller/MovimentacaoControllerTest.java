@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -14,11 +15,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.blessed.blsd_api_bend.dto.produto.MovimentacaoRequestDTO;
+import com.blessed.blsd_api_bend.config.WebMvcTestCacheConfiguration;
 import com.blessed.blsd_api_bend.model.entity.MovimentacaoATT;
 import com.blessed.blsd_api_bend.model.entity.Produto;
 import com.blessed.blsd_api_bend.service.MovimentacaoService;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(MovimentacaoController.class)
+@Import(WebMvcTestCacheConfiguration.class)
 class MovimentacaoControllerTest {
 
     private MockMvc mockMvc;
@@ -63,7 +67,7 @@ class MovimentacaoControllerTest {
             mov.setId(1L);
             mov.setProduto(produto);
             mov.setTipo(MovimentacaoATT.TipoMovimentacao.ENTRADA);
-            mov.setQuantidade(5);
+            mov.setQuantidade(new BigDecimal("5.000"));
             mov.setDataHora(LocalDateTime.now());
             mov.setObservacao("Reposição de estoque");
 
@@ -93,7 +97,7 @@ class MovimentacaoControllerTest {
             movSalva.setId(5L);
             movSalva.setProduto(produto);
             movSalva.setTipo(MovimentacaoATT.TipoMovimentacao.SAIDA);
-            movSalva.setQuantidade(2);
+            movSalva.setQuantidade(new BigDecimal("2.000"));
             movSalva.setDataHora(LocalDateTime.now());
             movSalva.setObservacao("Venda balcão");
 

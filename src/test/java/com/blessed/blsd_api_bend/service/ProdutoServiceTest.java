@@ -37,7 +37,7 @@ class ProdutoServiceTest {
             Produto produto = new Produto();
             produto.setNome("Gel Fixador");
             produto.setPreco(new BigDecimal("25.00"));
-            produto.setQuantidade(100);
+            produto.setQuantidade(new BigDecimal("100.000"));
 
             when(produtoRepository.existsByNome(produto.getNome())).thenReturn(false);
             when(produtoRepository.save(any(Produto.class))).thenAnswer(inv -> inv.getArgument(0));
